@@ -20,37 +20,41 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle
+      - name: Instalar Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      
       - name: Extrair projeto
         run: |
           ZIP_FILE="$(find . -type f -iname '*.zip' -not -path './.git/*' -print -quit)"
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Arquivo ZIP nao encontrado no repositorio"
-            find . -maxdepth 3 -type f
-            exit 1
-          fi
+          test -n "$ZIP_FILE"
           mkdir -p projeto
           unzip -q "$ZIP_FILE" -d projeto
-          GRADLEW="$(find projeto -name gradlew -type f -print -quit)"
-          if [ -z "$GRADLEW" ]; then
-            echo "Arquivo gradlew nao encontrado"
+          SETTINGS="$(find projeto -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            echo "Arquivo settings.gradle nao encontrado"
+            find projeto -maxdepth 5 -type f
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
-
-      - name: Compilar APK
+      - name: Compilar aplicativo
         run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
-      - name: Salvar APK
+      - name: Preparar APK
+        run: |
+          APK="$(find "$PROJECT_DIR" -type f -path '*/app/build/outputs/apk/debug/*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "APK nao encontrado"
+            exit 1
+          fi
+          cp "$APK" MeuVicio.apk
+
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: MeuVicio-APK
-          path: projeto/**/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          path: MeuVicio.apk
