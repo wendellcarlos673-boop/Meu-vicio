@@ -1,0 +1,3 @@
+export type CdiPoint={date:string;value:number};
+const toIso=(br:string)=>{const [d,m,y]=br.split('/');return `${y}-${m}-${d}`;};
+export async function fetchDailyCdi(from:string,to:string):Promise<CdiPoint[]>{const start=from.split('-').reverse().join('/');const end=to.split('-').reverse().join('/');const url=`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=${encodeURIComponent(start)}&dataFinal=${encodeURIComponent(end)}`;const response=await fetch(url);if(!response.ok)throw new Error(`Banco Central respondeu ${response.status}`);const rows=await response.json() as Array<{data:string;valor:string}>;return rows.map(r=>({date:toIso(r.data),value:Number(r.valor)/100})).filter(r=>Number.isFinite(r.value));}
